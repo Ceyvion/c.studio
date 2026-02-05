@@ -14,15 +14,18 @@ import {
   ShaderMaterial,
   Vector3
 } from "three";
-import { useTheme } from "next-themes";
 
 import { getScrollMotion } from "@/lib/scroll/scroll-motion-store";
 import { createHumanoidPointCloudFromObject } from "@/lib/three/humanoid-geometry";
+import type { ThemePreset } from "@/lib/three/theme-presets";
 
 interface HumanoidPointCloudProps {
   pointCount?: number;
   position?: [number, number, number];
   animate?: boolean;
+  darkTheme: boolean;
+  reducedMotion?: boolean;
+  preset: ThemePreset;
   onBloomTargetsChange?: (targets: Object3D[]) => void;
 }
 
@@ -85,11 +88,11 @@ export default function HumanoidPointCloud({
   pointCount = 3800,
   position = [0, -1.08, -0.02],
   animate = true,
+  darkTheme,
+  reducedMotion = false,
+  preset,
   onBloomTargetsChange
 }: HumanoidPointCloudProps) {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-
   const gltf = useGLTF("/models/cesium-man.glb");
 
   const groupRef = useRef<Group | null>(null);
@@ -100,6 +103,22 @@ export default function HumanoidPointCloud({
   const timeRef = useRef(0);
   const targetPosRef = useRef(new Vector3(...position));
   const smoothedProgressRef = useRef(0);
+
+  const coreTargetRef = useRef({
+    baseSize: preset.humanoid.coreBaseSize,
+    opacity: preset.humanoid.coreOpacity,
+    bloomBoost: preset.humanoid.coreBloomBoost
+  });
+  const glowTargetRef = useRef({
+    baseSize: preset.humanoid.glowBaseSize,
+    opacity: preset.humanoid.glowOpacity,
+    bloomBoost: preset.humanoid.glowBloomBoost
+  });
+
+  const coreColorTargetRef = useRef(new Color("#e7edf7"));
+  const coreHighlightTargetRef = useRef(new Color("#8fb7ff"));
+  const glowColorTargetRef = useRef(new Color("#8fb7ff"));
+  const glowHighlightTargetRef = useRef(new Color("#f3f7ff"));
 
   const geometry = useMemo(
     () =>
@@ -119,42 +138,48 @@ export default function HumanoidPointCloud({
   const coreUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uBaseSize: { value: 0.088 },
-      uColor: { value: new Color("#2a2a2a") },
-      uHighlight: { value: new Color("#c4561a") },
-      uOpacity: { value: 0.62 },
-      uBloomBoost: { value: 1.15 }
+      uBaseSize: { value: preset.humanoid.coreBaseSize },
+      uColor: { value: new Color("#e7edf7") },
+      uHighlight: { value: new Color("#8fb7ff") },
+      uOpacity: { value: preset.humanoid.coreOpacity },
+      uBloomBoost: { value: preset.humanoid.coreBloomBoost }
     }),
-    []
+    [preset.humanoid.coreBaseSize, preset.humanoid.coreOpacity, preset.humanoid.coreBloomBoost]
   );
 
   const glowUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uBaseSize: { value: 0.13 },
-      uColor: { value: new Color("#c4561a") },
-      uHighlight: { value: new Color("#f5f2eb") },
-      uOpacity: { value: 0.18 },
-      uBloomBoost: { value: 1.9 }
+      uBaseSize: { value: preset.humanoid.glowBaseSize },
+      uColor: { value: new Color("#8fb7ff") },
+      uHighlight: { value: new Color("#f3f7ff") },
+      uOpacity: { value: preset.humanoid.glowOpacity },
+      uBloomBoost: { value: preset.humanoid.glowBloomBoost }
     }),
-    []
+    [preset.humanoid.glowBaseSize, preset.humanoid.glowOpacity, preset.humanoid.glowBloomBoost]
   );
 
   useEffect(() => {
     const styles = getComputedStyle(document.documentElement);
-    const foreground = styles.getPropertyValue("--foreground").trim() || "#1a1a1a";
-    const highlight = styles.getPropertyValue("--highlight").trim() || "#c4561a";
+    const foreground = styles.getPropertyValue("--foreground").trim() || "#e7edf7";
+    const highlight = styles.getPropertyValue("--highlight").trim() || "#8fb7ff";
 
-    coreUniforms.uColor.value.set(foreground);
-    coreUniforms.uHighlight.value.set(highlight);
-    coreUniforms.uOpacity.value = isDark ? 0.9 : 0.64;
-    coreUniforms.uBloomBoost.value = isDark ? 1.42 : 1.05;
+    coreTargetRef.current = {
+      baseSize: preset.humanoid.coreBaseSize,
+      opacity: preset.humanoid.coreOpacity,
+      bloomBoost: preset.humanoid.coreBloomBoost
+    };
+    glowTargetRef.current = {
+      baseSize: preset.humanoid.glowBaseSize,
+      opacity: preset.humanoid.glowOpacity,
+      bloomBoost: preset.humanoid.glowBloomBoost
+    };
 
-    glowUniforms.uColor.value.set(highlight);
-    glowUniforms.uHighlight.value.set(foreground);
-    glowUniforms.uOpacity.value = isDark ? 0.35 : 0.18;
-    glowUniforms.uBloomBoost.value = isDark ? 2.18 : 1.3;
-  }, [resolvedTheme, isDark, coreUniforms, glowUniforms]);
+    coreColorTargetRef.current.set(foreground);
+    coreHighlightTargetRef.current.set(highlight);
+    glowColorTargetRef.current.set(highlight);
+    glowHighlightTargetRef.current.set(darkTheme ? "#f3f7ff" : foreground);
+  }, [preset, darkTheme]);
 
   useEffect(() => {
     if (!onBloomTargetsChange) return;
@@ -170,6 +195,54 @@ export default function HumanoidPointCloud({
   useFrame((_, delta) => {
     if (!groupRef.current) return;
 
+    const damping = reducedMotion ? 1 : 1 - Math.exp(-6.2 * delta);
+
+    coreUniforms.uBaseSize.value = MathUtils.lerp(
+      coreUniforms.uBaseSize.value,
+      coreTargetRef.current.baseSize,
+      damping
+    );
+    coreUniforms.uOpacity.value = MathUtils.lerp(
+      coreUniforms.uOpacity.value,
+      coreTargetRef.current.opacity,
+      damping
+    );
+    coreUniforms.uBloomBoost.value = MathUtils.lerp(
+      coreUniforms.uBloomBoost.value,
+      coreTargetRef.current.bloomBoost,
+      damping
+    );
+
+    glowUniforms.uBaseSize.value = MathUtils.lerp(
+      glowUniforms.uBaseSize.value,
+      glowTargetRef.current.baseSize,
+      damping
+    );
+    glowUniforms.uOpacity.value = MathUtils.lerp(
+      glowUniforms.uOpacity.value,
+      glowTargetRef.current.opacity,
+      damping
+    );
+    glowUniforms.uBloomBoost.value = MathUtils.lerp(
+      glowUniforms.uBloomBoost.value,
+      glowTargetRef.current.bloomBoost,
+      damping
+    );
+
+    coreUniforms.uColor.value.lerp(coreColorTargetRef.current, damping);
+    coreUniforms.uHighlight.value.lerp(coreHighlightTargetRef.current, damping);
+    glowUniforms.uColor.value.lerp(glowColorTargetRef.current, damping);
+    glowUniforms.uHighlight.value.lerp(glowHighlightTargetRef.current, damping);
+
+    if (reducedMotion) {
+      coreUniforms.uTime.value = 0;
+      glowUniforms.uTime.value = 0;
+      groupRef.current.position.set(position[0], position[1], position[2]);
+      groupRef.current.rotation.set(0, -0.02, 0);
+      groupRef.current.scale.setScalar(0.94);
+      return;
+    }
+
     const motion = getScrollMotion();
     const progress = MathUtils.clamp(motion.progress, 0, 1);
     smoothedProgressRef.current = MathUtils.lerp(
@@ -180,10 +253,8 @@ export default function HumanoidPointCloud({
 
     const slide = MathUtils.smoothstep(smoothedProgressRef.current, 0.02, 0.4);
     const settle = MathUtils.smoothstep(smoothedProgressRef.current, 0.4, 0.92);
-    const damping = 1 - Math.exp(-6.2 * delta);
 
     timeRef.current += delta;
-
     coreUniforms.uTime.value = timeRef.current;
     glowUniforms.uTime.value = timeRef.current;
 
@@ -218,7 +289,7 @@ export default function HumanoidPointCloud({
           ref={coreMaterialRef}
           transparent
           depthWrite={false}
-          blending={isDark ? AdditiveBlending : NormalBlending}
+          blending={darkTheme ? AdditiveBlending : NormalBlending}
           uniforms={coreUniforms}
           vertexShader={VERTEX_SHADER}
           fragmentShader={FRAGMENT_SHADER}
@@ -235,7 +306,7 @@ export default function HumanoidPointCloud({
           ref={glowMaterialRef}
           transparent
           depthWrite={false}
-          blending={isDark ? AdditiveBlending : NormalBlending}
+          blending={darkTheme ? AdditiveBlending : NormalBlending}
           uniforms={glowUniforms}
           vertexShader={VERTEX_SHADER}
           fragmentShader={FRAGMENT_SHADER}

@@ -59,7 +59,7 @@ export default function ThemeToggle() {
       type="button"
       aria-label={`Switch to ${next} theme`}
       onClick={() => setTheme(next)}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-foreground transition-colors hover:bg-surface-hover"
+      className="ui-button ui-button-ghost inline-flex h-9 w-9 items-center justify-center rounded-md"
     >
       <span className="sr-only">Theme</span>
       {active === "dark" ? <IconSun /> : <IconMoon />}

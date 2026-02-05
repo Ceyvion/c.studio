@@ -86,7 +86,7 @@ export default function ContactForm() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <a
           href={href}
-          className="inline-flex items-center justify-center rounded-md border border-border bg-foreground px-5 py-3 font-mono text-xs uppercase tracking-[0.14em] text-background transition-colors hover:bg-accent"
+          className="ui-button ui-button-primary inline-flex items-center justify-center rounded-md px-5 py-3 font-mono text-xs uppercase tracking-[0.14em]"
         >
           Send email
         </a>
@@ -97,4 +97,3 @@ export default function ContactForm() {
     </form>
   );
 }
-

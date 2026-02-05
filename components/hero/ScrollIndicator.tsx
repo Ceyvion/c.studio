@@ -9,10 +9,12 @@ export default function ScrollIndicator() {
           aria-hidden
           className="relative h-4 w-[2px] overflow-hidden rounded-full bg-border"
         >
-          <span className="absolute inset-x-0 top-0 h-2 animate-[scrollpulse_1.4s_var(--ease-out-expo)_infinite] bg-foreground" />
+          <span
+            data-testid="scroll-indicator-pulse"
+            className="absolute inset-x-0 top-0 h-2 bg-foreground motion-safe:animate-[scrollpulse_1.4s_var(--ease-out-expo)_infinite] motion-reduce:top-1 motion-reduce:h-1"
+          />
         </span>
       </div>
     </div>
   );
 }
-

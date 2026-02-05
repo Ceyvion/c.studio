@@ -50,7 +50,11 @@ function sampleCameraAt(progress: number, positionTarget: Vector3, lookAtTarget:
   };
 }
 
-export default function PointCloudScene() {
+export default function PointCloudScene({
+  reducedMotion = false
+}: {
+  reducedMotion?: boolean;
+}) {
   const camera = useThree((state) => state.camera as PerspectiveCamera);
 
   const lookTargetRef = useRef(new Vector3(0, 1.15, 0.02));
@@ -75,6 +79,8 @@ export default function PointCloudScene() {
   }, [camera]);
 
   useFrame((_, delta) => {
+    if (reducedMotion) return;
+
     const { progress } = getScrollMotion();
 
     const travel = smoothstep(0, 0.55, progress);

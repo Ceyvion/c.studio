@@ -12,13 +12,14 @@ import {
   Points,
   PointsMaterial
 } from "three";
-import { useTheme } from "next-themes";
 
+import type { ThemePreset } from "@/lib/three/theme-presets";
 import { getScrollMotion } from "@/lib/scroll/scroll-motion-store";
 
 interface StarfieldBackgroundProps {
-  starCount?: number;
-  radius?: number;
+  settings: ThemePreset["starfield"];
+  darkTheme: boolean;
+  reducedMotion?: boolean;
 }
 
 function generateStarfield(count: number, radius: number) {
@@ -49,32 +50,42 @@ function generateStarfield(count: number, radius: number) {
 }
 
 export default function StarfieldBackground({
-  starCount = 980,
-  radius = 12
+  settings,
+  darkTheme,
+  reducedMotion = false
 }: StarfieldBackgroundProps) {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
-
   const pointsRef = useRef<Points | null>(null);
   const materialRef = useRef<PointsMaterial | null>(null);
   const progressRef = useRef(0);
+  const targetColorRef = useRef(new Color(settings.color));
+  const targetOpacityRef = useRef(settings.opacity);
 
   const geometry = useMemo(
-    () => generateStarfield(starCount, radius),
-    [starCount, radius]
+    () => generateStarfield(settings.count, settings.radius),
+    [settings.count, settings.radius]
   );
 
   useEffect(() => {
     return () => geometry.dispose();
   }, [geometry]);
 
-  const starColor = useMemo(
-    () => (isDark ? new Color("#f5f2eb") : new Color("#3a3a3a")),
-    [isDark]
-  );
+  useEffect(() => {
+    targetColorRef.current.set(settings.color);
+    targetOpacityRef.current = settings.opacity;
+  }, [settings.color, settings.opacity]);
 
   useFrame((_, delta) => {
-    if (!pointsRef.current) return;
+    if (!pointsRef.current || !materialRef.current) return;
+
+    const damping = reducedMotion ? 1 : 1 - Math.exp(-5.4 * delta);
+    materialRef.current.color.lerp(targetColorRef.current, damping);
+    materialRef.current.opacity = MathUtils.lerp(
+      materialRef.current.opacity,
+      targetOpacityRef.current,
+      damping
+    );
+
+    if (reducedMotion) return;
 
     const { progress } = getScrollMotion();
     progressRef.current = MathUtils.lerp(
@@ -83,9 +94,9 @@ export default function StarfieldBackground({
       1 - Math.exp(-5.8 * delta)
     );
 
-    pointsRef.current.rotation.y = progressRef.current * 0.11;
-    pointsRef.current.rotation.x = progressRef.current * 0.05;
-    pointsRef.current.rotation.z += 0.00007;
+    pointsRef.current.rotation.y = progressRef.current * (0.11 * settings.drift);
+    pointsRef.current.rotation.x = progressRef.current * (0.05 * settings.drift);
+    pointsRef.current.rotation.z += 0.00006 * settings.drift;
   });
 
   return (
@@ -94,10 +105,10 @@ export default function StarfieldBackground({
         ref={materialRef}
         transparent
         depthWrite={false}
-        blending={isDark ? AdditiveBlending : NormalBlending}
+        blending={darkTheme ? AdditiveBlending : NormalBlending}
         size={0.015}
-        color={starColor}
-        opacity={isDark ? 0.62 : 0.32}
+        color={settings.color}
+        opacity={settings.opacity}
         sizeAttenuation
       />
     </points>

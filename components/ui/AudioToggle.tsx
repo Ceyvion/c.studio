@@ -68,7 +68,7 @@ export default function AudioToggle() {
       aria-label={enabled ? "Disable site audio" : "Enable site audio"}
       onClick={toggle}
       disabled={!ready}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-foreground transition-colors hover:bg-surface-hover disabled:opacity-50 disabled:hover:bg-surface"
+      className="ui-button ui-button-ghost inline-flex h-9 w-9 items-center justify-center rounded-md disabled:opacity-50 disabled:hover:translate-y-0"
     >
       <span className="sr-only">Audio</span>
       <IconSound playing={enabled} />

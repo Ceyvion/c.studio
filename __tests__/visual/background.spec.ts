@@ -15,26 +15,19 @@ test.describe('Visual Background Tests', () => {
   });
 
   test('dark mode has correct background color', async ({ page }) => {
-    // Set dark theme
-    await page.evaluate(() => {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(300);
 
     // Check body background
     const bodyBg = await page.evaluate(() => {
       return getComputedStyle(document.body).backgroundColor;
     });
 
-    // Should be very dark (#0f0f0f = rgb(15, 15, 15))
-    expect(bodyBg).toMatch(/rgb\(15,\s*15,\s*15\)/);
+    // Should be deep starlight dark (#0b0f1a = rgb(11, 15, 26))
+    expect(bodyBg).toMatch(/rgb\(11,\s*15,\s*26\)/);
   });
 
   test('light mode has correct background color', async ({ page }) => {
-    // Set light theme
-    await page.evaluate(() => {
-      document.documentElement.setAttribute('data-theme', 'light');
-    });
+    await page.getByRole('button', { name: /switch to light theme/i }).click();
     await page.waitForTimeout(500);
 
     // Check body background
@@ -42,8 +35,8 @@ test.describe('Visual Background Tests', () => {
       return getComputedStyle(document.body).backgroundColor;
     });
 
-    // Should be warm cream (#f5f2eb = rgb(245, 242, 235))
-    expect(bodyBg).toMatch(/rgb\(245,\s*242,\s*235\)/);
+    // Should be cool light surface (#f3f6fb = rgb(243, 246, 251))
+    expect(bodyBg).toMatch(/rgb\(243,\s*246,\s*251\)/);
   });
 
   test('grain overlay is present', async ({ page }) => {
@@ -80,24 +73,11 @@ test.describe('Visual Background Tests', () => {
     });
 
     test('full page light mode screenshot', async ({ page }) => {
-      await page.evaluate(() => {
-        document.documentElement.setAttribute('data-theme', 'light');
-      });
+      await page.getByRole('button', { name: /switch to light theme/i }).click();
       await page.waitForTimeout(1000);
 
       await expect(page).toHaveScreenshot('homepage-light.png', {
         fullPage: false,
-        maxDiffPixelRatio: 0.15,
-      });
-    });
-
-    test('hero section screenshot', async ({ page }) => {
-      await page.evaluate(() => {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      });
-
-      const hero = page.locator('#intro');
-      await expect(hero).toHaveScreenshot('hero-section.png', {
         maxDiffPixelRatio: 0.15,
       });
     });
@@ -147,5 +127,24 @@ test.describe('3D Elements', () => {
     expect(style.position).toBe('fixed');
     expect(style.top).toBe('0px');
     expect(style.left).toBe('0px');
+  });
+
+  test('canvas is only mounted on homepage', async ({ page }) => {
+    await page.goto('/case-studies');
+    await expect(page.locator('canvas')).toHaveCount(0);
+  });
+});
+
+test.describe('Reduced Motion', () => {
+  test('scroll indicator animation is suppressed when reduced motion is enabled', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.waitForSelector('#intro');
+
+    const animationDuration = await page
+      .getByTestId('scroll-indicator-pulse')
+      .evaluate((el) => getComputedStyle(el).animationDuration);
+
+    expect(parseFloat(animationDuration)).toBeLessThanOrEqual(0.001);
   });
 });

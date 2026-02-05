@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import SegmentedNav from "@/components/layout/SegmentedNav";
 import AudioToggle from "@/components/ui/AudioToggle";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import TransitionLink from "@/components/ui/TransitionLink";
 
 const navItems = [
   { href: "/", label: "Services" },
@@ -20,7 +20,7 @@ export default function Header() {
   return (
     <header className="fixed left-4 right-4 top-4 z-50 pointer-events-none sm:left-6 sm:right-6">
       <div className="pointer-events-auto mx-auto flex max-w-[1200px] items-center justify-between gap-3 rounded-xl border border-border bg-[color:color-mix(in_oklab,var(--background)_86%,transparent)] px-4 py-3 shadow-sm backdrop-blur-md">
-        <Link
+        <TransitionLink
           href="/"
           aria-label="c.studio home"
           className="group flex items-baseline gap-2"
@@ -31,7 +31,7 @@ export default function Header() {
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-muted transition-colors group-hover:text-accent sm:inline">
             custom software
           </span>
-        </Link>
+        </TransitionLink>
 
         <div className="hidden md:block">
           <SegmentedNav items={navItems} activeHref={pathname || "/"} />

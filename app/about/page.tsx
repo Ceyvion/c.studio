@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import TransitionLink from "@/components/ui/TransitionLink";
 
 export const metadata: Metadata = {
   title: "About",
@@ -112,22 +112,21 @@ export default function AboutPage() {
           </div>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
+            <TransitionLink
               href="/contact"
-              className="inline-flex items-center justify-center rounded-md border border-border bg-foreground px-5 py-3 font-mono text-xs uppercase tracking-[0.14em] text-background transition-colors hover:bg-accent"
+              className="ui-button ui-button-primary inline-flex items-center justify-center rounded-md px-5 py-3 font-mono text-xs uppercase tracking-[0.14em]"
             >
               Contact
-            </Link>
-            <Link
+            </TransitionLink>
+            <TransitionLink
               href="/case-studies"
-              className="inline-flex items-center justify-center rounded-md border border-border bg-background px-5 py-3 font-mono text-xs uppercase tracking-[0.14em] text-foreground transition-colors hover:bg-surface-hover"
+              className="ui-button ui-button-ghost inline-flex items-center justify-center rounded-md px-5 py-3 font-mono text-xs uppercase tracking-[0.14em]"
             >
               Case studies
-            </Link>
+            </TransitionLink>
           </div>
         </section>
       </div>
     </main>
   );
 }
-

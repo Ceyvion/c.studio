@@ -8,8 +8,9 @@ import { ThemeProvider } from "next-themes";
 
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
+import RouteTransitionShell from "@/components/motion/RouteTransitionShell";
 import SmoothScrollProvider from "@/components/scroll/SmoothScrollProvider";
-import CanvasOverlayLazy from "@/components/three/CanvasOverlayLazy";
+import CanvasOverlayGate from "@/components/three/CanvasOverlayGate";
 import GrainOverlay from "@/components/ui/GrainOverlay";
 
 const studioSans = Space_Grotesk({
@@ -66,15 +67,17 @@ export default function RootLayout({
         </a>
         <ThemeProvider
           attribute="data-theme"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="dark"
+          enableSystem={false}
         >
           <SmoothScrollProvider>
             <div className="bg-background text-foreground">
-              <CanvasOverlayLazy />
+              <CanvasOverlayGate />
               <Header />
-              {children}
-              <Footer />
+              <RouteTransitionShell>
+                {children}
+                <Footer />
+              </RouteTransitionShell>
             </div>
           </SmoothScrollProvider>
           <GrainOverlay />

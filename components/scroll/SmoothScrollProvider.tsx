@@ -44,6 +44,7 @@ export default function SmoothScrollProvider({
   const pathname = usePathname();
   const lenisRef = useRef<Lenis | null>(null);
   const sectionTriggersRef = useRef<ScrollTriggerInstance[]>([]);
+  const reduceMotionRef = useRef(false);
 
   const uiRafRef = useRef<number | null>(null);
   const lastUiCommitRef = useRef(0);
@@ -71,13 +72,15 @@ export default function SmoothScrollProvider({
   >({});
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateReducedMotion = () => {
+      reduceMotionRef.current = mediaQuery.matches;
+    };
+    updateReducedMotion();
 
     const lenis = new Lenis({
-      lerp: reduceMotion ? 1 : 0.09,
-      smoothWheel: !reduceMotion,
+      lerp: reduceMotionRef.current ? 1 : 0.09,
+      smoothWheel: !reduceMotionRef.current,
       syncTouch: false,
       wheelMultiplier: 0.95
     });
@@ -85,6 +88,7 @@ export default function SmoothScrollProvider({
     lenisRef.current = lenis;
 
     const { gsap, ScrollTrigger } = ensureGsap();
+    mediaQuery.addEventListener("change", updateReducedMotion);
 
     setScrollMotion({ scrollY: 0, progress: 0, velocity: 0 });
 
@@ -140,6 +144,7 @@ export default function SmoothScrollProvider({
       gsap.ticker.remove(onTick);
       lenis.destroy();
       lenisRef.current = null;
+      mediaQuery.removeEventListener("change", updateReducedMotion);
     };
   }, []);
 
@@ -217,11 +222,12 @@ export default function SmoothScrollProvider({
     ) => {
       const lenis = lenisRef.current;
       if (!lenis) return;
+      const immediate = options?.immediate ?? reduceMotionRef.current;
 
       lenis.scrollTo(target, {
         offset: options?.offset ?? -96,
-        immediate: options?.immediate ?? false,
-        duration: options?.immediate ? 0 : 0.95
+        immediate,
+        duration: immediate ? 0 : 0.95
       });
     },
     []

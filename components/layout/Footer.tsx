@@ -1,4 +1,4 @@
-import Link from "next/link";
+import TransitionLink from "@/components/ui/TransitionLink";
 
 export default function Footer() {
   return (
@@ -12,18 +12,18 @@ export default function Footer() {
             Strategy, engineering, and design — delivered with calm urgency.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
+            <TransitionLink
               href="/contact"
-              className="inline-flex items-center justify-center rounded-md border border-border bg-foreground px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-background transition-colors hover:bg-accent"
+              className="ui-button ui-button-primary inline-flex items-center justify-center rounded-md px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em]"
             >
               Contact
-            </Link>
-            <Link
+            </TransitionLink>
+            <TransitionLink
               href="/case-studies"
-              className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground transition-colors hover:bg-surface-hover"
+              className="ui-button ui-button-ghost inline-flex items-center justify-center rounded-md px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em]"
             >
               Case studies
-            </Link>
+            </TransitionLink>
           </div>
         </div>
 
