@@ -1,19 +1,20 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
+  MathUtils,
   NormalBlending,
   Points,
   PointsMaterial
 } from "three";
 import { useTheme } from "next-themes";
 
-import { useScroll } from "@/components/scroll/ScrollContext";
+import { getScrollMotion } from "@/lib/scroll/scroll-motion-store";
 
 interface StarfieldBackgroundProps {
   starCount?: number;
@@ -26,19 +27,15 @@ function generateStarfield(count: number, radius: number) {
   const opacities = new Float32Array(count);
 
   for (let i = 0; i < count; i++) {
-    // Spherical distribution for natural star placement
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    const r = radius * (0.4 + Math.random() * 0.6); // Vary distance for depth
+    const r = radius * (0.4 + Math.random() * 0.6);
 
     positions[i * 3 + 0] = r * Math.sin(phi) * Math.cos(theta);
     positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
     positions[i * 3 + 2] = r * Math.cos(phi);
 
-    // Vary sizes for depth perception (smaller = farther)
     sizes[i] = 0.002 + Math.random() * 0.006;
-
-    // Vary brightness
     opacities[i] = 0.3 + Math.random() * 0.5;
   }
 
@@ -52,34 +49,43 @@ function generateStarfield(count: number, radius: number) {
 }
 
 export default function StarfieldBackground({
-  starCount = 1100,
+  starCount = 980,
   radius = 12
 }: StarfieldBackgroundProps) {
   const { resolvedTheme } = useTheme();
-  const { scrollProgress } = useScroll();
   const isDark = resolvedTheme === "dark";
 
   const pointsRef = useRef<Points | null>(null);
   const materialRef = useRef<PointsMaterial | null>(null);
+  const progressRef = useRef(0);
 
   const geometry = useMemo(
     () => generateStarfield(starCount, radius),
     [starCount, radius]
   );
 
-  const starColor = useMemo(() => {
-    return isDark ? new Color("#f5f2eb") : new Color("#3a3a3a");
-  }, [isDark]);
+  useEffect(() => {
+    return () => geometry.dispose();
+  }, [geometry]);
 
-  useFrame(() => {
+  const starColor = useMemo(
+    () => (isDark ? new Color("#f5f2eb") : new Color("#3a3a3a")),
+    [isDark]
+  );
+
+  useFrame((_, delta) => {
     if (!pointsRef.current) return;
 
-    // Subtle parallax rotation based on scroll
-    pointsRef.current.rotation.y = scrollProgress * 0.12;
-    pointsRef.current.rotation.x = scrollProgress * 0.06;
+    const { progress } = getScrollMotion();
+    progressRef.current = MathUtils.lerp(
+      progressRef.current,
+      progress,
+      1 - Math.exp(-5.8 * delta)
+    );
 
-    // Very slow ambient rotation
-    pointsRef.current.rotation.z += 0.00008;
+    pointsRef.current.rotation.y = progressRef.current * 0.11;
+    pointsRef.current.rotation.x = progressRef.current * 0.05;
+    pointsRef.current.rotation.z += 0.00007;
   });
 
   return (
@@ -91,7 +97,7 @@ export default function StarfieldBackground({
         blending={isDark ? AdditiveBlending : NormalBlending}
         size={0.015}
         color={starColor}
-        opacity={isDark ? 0.7 : 0.35}
+        opacity={isDark ? 0.62 : 0.32}
         sizeAttenuation
       />
     </points>

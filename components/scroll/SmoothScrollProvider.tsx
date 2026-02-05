@@ -6,6 +6,7 @@ import Lenis from "lenis";
 import type { ScrollTrigger as ScrollTriggerInstance } from "gsap/ScrollTrigger";
 
 import { ensureGsap } from "@/lib/scroll/gsap-setup";
+import { setScrollMotion } from "@/lib/scroll/scroll-motion-store";
 
 import { ScrollContext, type ScrollSection } from "./ScrollContext";
 
@@ -29,6 +30,12 @@ function getSectionsFromDom() {
     .filter((item): item is ScrollSection => Boolean(item));
 }
 
+type MotionSnapshot = {
+  scrollY: number;
+  progress: number;
+  velocity: number;
+};
+
 export default function SmoothScrollProvider({
   children
 }: {
@@ -37,6 +44,19 @@ export default function SmoothScrollProvider({
   const pathname = usePathname();
   const lenisRef = useRef<Lenis | null>(null);
   const sectionTriggersRef = useRef<ScrollTriggerInstance[]>([]);
+
+  const uiRafRef = useRef<number | null>(null);
+  const lastUiCommitRef = useRef(0);
+  const latestMotionRef = useRef<MotionSnapshot>({
+    scrollY: 0,
+    progress: 0,
+    velocity: 0
+  });
+  const uiSnapshotRef = useRef<MotionSnapshot>({
+    scrollY: 0,
+    progress: 0,
+    velocity: 0
+  });
 
   const [scrollY, setScrollY] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -56,21 +76,52 @@ export default function SmoothScrollProvider({
     ).matches;
 
     const lenis = new Lenis({
-      lerp: reduceMotion ? 1 : 0.1,
-      duration: reduceMotion ? 0 : 1.1,
-      easing: (t) => 1 - Math.pow(1 - t, 4),
+      lerp: reduceMotion ? 1 : 0.09,
       smoothWheel: !reduceMotion,
-      syncTouch: false
+      syncTouch: false,
+      wheelMultiplier: 0.95
     });
 
     lenisRef.current = lenis;
 
     const { gsap, ScrollTrigger } = ensureGsap();
 
+    setScrollMotion({ scrollY: 0, progress: 0, velocity: 0 });
+
     lenis.on("scroll", (event) => {
-      setScrollY(event.scroll);
-      setVelocity(event.velocity);
-      setScrollProgress(event.progress);
+      const snapshot = {
+        scrollY: event.scroll,
+        progress: event.progress,
+        velocity: event.velocity
+      };
+
+      latestMotionRef.current = snapshot;
+      setScrollMotion(snapshot);
+
+      if (uiRafRef.current == null) {
+        uiRafRef.current = window.requestAnimationFrame(() => {
+          uiRafRef.current = null;
+
+          const next = latestMotionRef.current;
+          const now = performance.now();
+          const previous = uiSnapshotRef.current;
+
+          const shouldCommit =
+            now - lastUiCommitRef.current > 34 ||
+            Math.abs(next.progress - previous.progress) > 0.014 ||
+            Math.abs(next.scrollY - previous.scrollY) > 18 ||
+            Math.abs(next.velocity - previous.velocity) > 0.75;
+
+          if (!shouldCommit) return;
+
+          lastUiCommitRef.current = now;
+          uiSnapshotRef.current = next;
+          setScrollY(next.scrollY);
+          setScrollProgress(next.progress);
+          setVelocity(next.velocity);
+        });
+      }
+
       ScrollTrigger.update();
     });
 
@@ -82,6 +133,10 @@ export default function SmoothScrollProvider({
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      if (uiRafRef.current != null) {
+        window.cancelAnimationFrame(uiRafRef.current);
+        uiRafRef.current = null;
+      }
       gsap.ticker.remove(onTick);
       lenis.destroy();
       lenisRef.current = null;
@@ -102,7 +157,9 @@ export default function SmoothScrollProvider({
       Object.fromEntries(nextSections.map((section) => [section.id, 0]))
     );
     setSectionRanges(
-      Object.fromEntries(nextSections.map((section) => [section.id, { start: 0, end: 0 }]))
+      Object.fromEntries(
+        nextSections.map((section) => [section.id, { start: 0, end: 0 }])
+      )
     );
 
     const updateRanges = () => {
@@ -133,7 +190,8 @@ export default function SmoothScrollProvider({
         onEnterBack: () => setCurrentSection(section.id),
         onUpdate: (self) => {
           setSectionProgress((prev) => {
-            if (prev[section.id] === self.progress) return prev;
+            const prior = prev[section.id] ?? 0;
+            if (Math.abs(prior - self.progress) < 0.02) return prev;
             return { ...prev, [section.id]: self.progress };
           });
         }
@@ -163,7 +221,7 @@ export default function SmoothScrollProvider({
       lenis.scrollTo(target, {
         offset: options?.offset ?? -96,
         immediate: options?.immediate ?? false,
-        duration: options?.immediate ? 0 : 1.15
+        duration: options?.immediate ? 0 : 0.95
       });
     },
     []

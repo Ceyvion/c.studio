@@ -20,12 +20,7 @@ export default {
         "surface-hover": "var(--surface-hover)"
       },
       fontFamily: {
-        sans: [
-          "var(--font-swiss-sans)",
-          "Helvetica Neue",
-          "Helvetica",
-          "sans-serif"
-        ],
+        sans: ["var(--font-studio-sans)", "Avenir Next", "Helvetica", "sans-serif"],
         mono: [
           "var(--font-geist-mono)",
           "ui-monospace",
@@ -33,12 +28,7 @@ export default {
           "Menlo",
           "monospace"
         ],
-        serif: [
-          "var(--font-swiss-sans)",
-          "Helvetica Neue",
-          "Helvetica",
-          "sans-serif"
-        ]
+        serif: ["var(--font-editorial-serif)", "Iowan Old Style", "Georgia", "serif"]
       },
       boxShadow: {
         glow: "0 0 60px rgba(100, 100, 150, 0.1)"

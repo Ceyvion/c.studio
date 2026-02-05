@@ -1,11 +1,15 @@
 import {
+  Box3,
   BufferGeometry,
   BoxGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
+  Matrix3,
   Matrix4,
   Mesh,
+  Object3D,
   SphereGeometry,
+  Triangle,
   Vector3
 } from "three";
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
@@ -439,4 +443,208 @@ export function getHumanoidBounds(): {
   }
 
   return { minY, maxY, minX, maxX };
+}
+
+type MeshSurfaceSource = {
+  mesh: Mesh;
+  area: number;
+};
+
+type GLBPointCloudOptions = {
+  jitter?: number;
+  targetHeight?: number;
+};
+
+function computeGeometryArea(mesh: Mesh): number {
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute("position");
+  if (!position || position.count < 3) return 0;
+
+  const localA = new Vector3();
+  const localB = new Vector3();
+  const localC = new Vector3();
+  const worldA = new Vector3();
+  const worldB = new Vector3();
+  const worldC = new Vector3();
+  const tri = new Triangle();
+
+  let area = 0;
+  const index = geometry.index;
+
+  if (index) {
+    for (let i = 0; i < index.count; i += 3) {
+      localA.fromBufferAttribute(position, index.getX(i));
+      localB.fromBufferAttribute(position, index.getX(i + 1));
+      localC.fromBufferAttribute(position, index.getX(i + 2));
+
+      worldA.copy(localA).applyMatrix4(mesh.matrixWorld);
+      worldB.copy(localB).applyMatrix4(mesh.matrixWorld);
+      worldC.copy(localC).applyMatrix4(mesh.matrixWorld);
+
+      tri.set(worldA, worldB, worldC);
+      area += tri.getArea();
+    }
+    return area;
+  }
+
+  for (let i = 0; i < position.count; i += 3) {
+    localA.fromBufferAttribute(position, i);
+    localB.fromBufferAttribute(position, i + 1);
+    localC.fromBufferAttribute(position, i + 2);
+
+    worldA.copy(localA).applyMatrix4(mesh.matrixWorld);
+    worldB.copy(localB).applyMatrix4(mesh.matrixWorld);
+    worldC.copy(localC).applyMatrix4(mesh.matrixWorld);
+
+    tri.set(worldA, worldB, worldC);
+    area += tri.getArea();
+  }
+
+  return area;
+}
+
+function collectMeshSources(root: Object3D): MeshSurfaceSource[] {
+  root.updateWorldMatrix(true, true);
+
+  const sources: MeshSurfaceSource[] = [];
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    if (!node.geometry?.getAttribute("position")) return;
+
+    const area = computeGeometryArea(node);
+    if (area <= 0 || !Number.isFinite(area)) return;
+
+    sources.push({ mesh: node, area });
+  });
+
+  return sources;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+export function createHumanoidPointCloudFromObject(
+  root: Object3D,
+  totalPoints = 2500,
+  options: GLBPointCloudOptions = {}
+): BufferGeometry {
+  const sources = collectMeshSources(root);
+  if (sources.length === 0) {
+    return createHumanoidPointCloud(totalPoints);
+  }
+
+  const jitter = options.jitter ?? 0.0035;
+  const targetHeight = options.targetHeight ?? 2.35;
+
+  const areaSum = sources.reduce((sum, source) => sum + source.area, 0);
+  const allocations = sources.map((source) => {
+    const weighted = (source.area / areaSum) * totalPoints;
+    const baseCount = Math.floor(weighted);
+    return {
+      source,
+      count: baseCount,
+      fraction: weighted - baseCount
+    };
+  });
+
+  let assigned = allocations.reduce((sum, item) => sum + item.count, 0);
+  if (assigned < totalPoints) {
+    allocations
+      .slice()
+      .sort((a, b) => b.fraction - a.fraction)
+      .slice(0, totalPoints - assigned)
+      .forEach((item) => {
+        item.count += 1;
+        assigned += 1;
+      });
+  }
+
+  const positions = new Float32Array(totalPoints * 3);
+  const normals = new Float32Array(totalPoints * 3);
+  const sizes = new Float32Array(totalPoints);
+  const phases = new Float32Array(totalPoints);
+
+  const sampled = new Vector3();
+  const sampledNormal = new Vector3();
+  const worldNormal = new Vector3();
+  const normalMatrix = new Matrix3();
+  const bounds = new Box3();
+  const point = new Vector3();
+
+  let cursor = 0;
+
+  for (const item of allocations) {
+    const count = item.count;
+    if (count <= 0) continue;
+
+    const mesh = item.source.mesh;
+    const sampler = new MeshSurfaceSampler(mesh).build();
+    normalMatrix.getNormalMatrix(mesh.matrixWorld);
+
+    for (let i = 0; i < count; i++) {
+      sampler.sample(sampled, sampledNormal);
+      sampled.applyMatrix4(mesh.matrixWorld);
+
+      worldNormal.copy(sampledNormal).applyMatrix3(normalMatrix).normalize();
+      sampled.addScaledVector(worldNormal, jitter * (Math.random() - 0.5));
+
+      const base = cursor * 3;
+      positions[base] = sampled.x;
+      positions[base + 1] = sampled.y;
+      positions[base + 2] = sampled.z;
+
+      normals[base] = worldNormal.x;
+      normals[base + 1] = worldNormal.y;
+      normals[base + 2] = worldNormal.z;
+
+      bounds.expandByPoint(sampled);
+      cursor += 1;
+    }
+  }
+
+  if (cursor === 0) {
+    return createHumanoidPointCloud(totalPoints);
+  }
+
+  const size = new Vector3();
+  const center = new Vector3();
+  bounds.getSize(size);
+  bounds.getCenter(center);
+
+  const safeHeight = Math.max(size.y, 0.001);
+  const scale = targetHeight / safeHeight;
+  const floorY = bounds.min.y;
+  const topY = bounds.max.y;
+  const invRangeY = 1 / Math.max(0.001, topY - floorY);
+
+  for (let i = 0; i < cursor; i++) {
+    const base = i * 3;
+
+    point.set(positions[base], positions[base + 1], positions[base + 2]);
+    point.x = (point.x - center.x) * scale;
+    point.y = (point.y - floorY) * scale;
+    point.z = (point.z - center.z) * scale;
+
+    positions[base] = point.x;
+    positions[base + 1] = point.y - 0.02;
+    positions[base + 2] = point.z;
+
+    const yN = (point.y / scale - floorY) * invRangeY;
+    const torsoBias = smoothstep(0.28, 0.78, yN);
+    const shoulderBias = smoothstep(0.52, 0.88, yN);
+    sizes[i] = 0.66 + Math.random() * 0.82 + torsoBias * 0.2 + shoulderBias * 0.22;
+    phases[i] = Math.random() * Math.PI * 2;
+  }
+
+  const out = new BufferGeometry();
+  out.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  out.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  out.setAttribute("aSize", new Float32BufferAttribute(sizes, 1));
+  out.setAttribute("aPhase", new Float32BufferAttribute(phases, 1));
+  out.setDrawRange(0, cursor);
+  out.computeBoundingSphere();
+
+  return out;
 }

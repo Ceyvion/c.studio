@@ -1,8 +1,9 @@
 import "./globals.css";
+import "lenis/dist/lenis.css";
 
 import type { Metadata } from "next";
 import { GeistMono } from "geist/font/mono";
-import { Hanken_Grotesk } from "next/font/google";
+import { Newsreader, Space_Grotesk } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 
 import Footer from "@/components/layout/Footer";
@@ -11,11 +12,19 @@ import SmoothScrollProvider from "@/components/scroll/SmoothScrollProvider";
 import CanvasOverlayLazy from "@/components/three/CanvasOverlayLazy";
 import GrainOverlay from "@/components/ui/GrainOverlay";
 
-const swissSans = Hanken_Grotesk({
+const studioSans = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
-  variable: "--font-swiss-sans"
+  variable: "--font-studio-sans"
+});
+
+const editorialSerif = Newsreader({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-editorial-serif"
 });
 
 export const metadata: Metadata = {
@@ -49,9 +58,9 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${swissSans.variable} ${GeistMono.variable}`}
+      className={`${studioSans.variable} ${editorialSerif.variable} ${GeistMono.variable}`}
     >
-      <body className="antialiased">
+      <body className="font-sans antialiased">
         <a href="#main" className="skip-link">
           Skip to content
         </a>
